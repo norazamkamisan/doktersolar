@@ -1,6 +1,7 @@
 import type { Project, ProjectQuote, Settings } from '../types';
 import { updateProject } from '../lib/store';
 import { money, num } from '../lib/format';
+import { batteryPrice } from '../lib/solar';
 import { suggestInverterKw } from '../lib/proposal';
 
 /** Per-project quotation details on the Proposal tab. Empty boxes use the worked-out defaults. */
@@ -37,11 +38,12 @@ export default function QuoteEditor({ project: p, settings: s }: { project: Proj
         {box('Inverter model', q.inverterModel, `e.g. S5-GR3P5K`, (v) => set({ inverterModel: v || undefined }), undefined, 'text')}
         {box('Inverter rating (total)', q.inverterKw, num(suggestInverterKw(p.systemKw), 1), (v) => set({ inverterKw: numOrUndef(v) }), 'kW')}
         {box('Number of inverters', q.inverterQty, '1', (v) => set({ inverterQty: numOrUndef(v) && Math.round(numOrUndef(v)!) }))}
-        {box('Total system price', q.systemPrice, num(defaultPrice, 2), (v) => set({ systemPrice: numOrUndef(v) }), cur === 'MYR' ? 'RM' : cur)}
+        {box(p.battery ? 'Solar system price' : 'Total system price', q.systemPrice, num(defaultPrice, 2), (v) => set({ systemPrice: numOrUndef(v) }), cur === 'MYR' ? 'RM' : cur)}
         {box('Discount / rebate', q.discount, '0', (v) => set({ discount: numOrUndef(v) }), cur === 'MYR' ? 'RM' : cur)}
       </div>
       <p className="mt-2 text-xs text-slate-500">
         Suggested price: {num(p.systemKw, 2)} kWp × {money(p.energy.pricePerWatt, cur, 2)}/W = {money(defaultPrice, cur, 2)} (price per watt is on the Energy tab).
+        {p.battery && ` Battery storage is added on top: ${money(batteryPrice(p), cur, 2)} (set on the Design tab).`}
       </p>
     </section>
   );

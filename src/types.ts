@@ -63,6 +63,13 @@ export interface EnergySettings {
   touPeakPct?: number;
   /** Medium / High Voltage: maximum demand, kW (else from the scanned bill) */
   maxDemandKw?: number;
+  /**
+   * What an exported kWh earns: left out = full net metering (each exported kWh offsets one bought
+   * in the same year); a number = RM paid per exported kWh (0 = nothing, self-consumption only).
+   */
+  exportRate?: number;
+  /** share of electricity use while the sun is up, %; default 30% for homes, 70% for C&I */
+  daytimeUsePct?: number;
   /** currency per watt (installed) */
   pricePerWatt: number;
   /** degradation in the first year, % (older projects don't have it: see normalizeProject) */
@@ -109,6 +116,8 @@ export interface Project {
   cashflow?: ProjectCashflow;
   /** preliminary site visit checklist answers (Design tab → Site visit; photos stay on the device) */
   siteVisit?: SiteVisit;
+  /** battery storage (BESS), when included */
+  battery?: ProjectBattery;
 }
 
 export interface ProjectBill extends TnbBill {
@@ -141,6 +150,12 @@ export interface Settings {
   /** inverter brand, e.g. "Solis / Sungrow or equivalent" */
   inverter: string;
   inverterWarrantyYears: number;
+  /** battery (BESS) defaults for new batteries on projects */
+  batteryBrand: string;
+  batteryModel: string;
+  /** RM per kWh of battery capacity, installed */
+  batteryPricePerKwh: number;
+  batteryWarrantyYears: number;
   pricePerWatt: number;
   tariff: number;
   currency: string;
@@ -193,6 +208,26 @@ export interface Salesperson {
   name: string;
   phone: string;
   email: string;
+}
+
+/** Battery storage (BESS) on a project. */
+export interface ProjectBattery {
+  /** capacity, kWh */
+  kwh: number;
+  /** inverter / battery power, kW */
+  kw: number;
+  /** usable share of the capacity, % */
+  usablePct: number;
+  /** round-trip efficiency, % */
+  efficiencyPct: number;
+  /** RM per kWh, copied from Settings when the battery is added */
+  pricePerKwh: number;
+  /** total battery price, overriding kWh × price per kWh */
+  price?: number;
+  brand?: string;
+  model?: string;
+  /** essential loads kept on during a power cut, kW (for backup hours) */
+  backupLoadKw?: number;
 }
 
 export interface CaseStudy {

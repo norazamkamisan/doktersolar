@@ -3,7 +3,9 @@ import { Car, House, Plane, TreeDeciduous, UtilityPole } from 'lucide-react';
 import type { Project, Settings } from '../types';
 import {
   TARIFF_LABEL,
+  batterySpecOf,
   billYear,
+  isNetMetering,
   compass,
   currentAfaSen,
   degradationText,
@@ -16,10 +18,11 @@ import {
   tnbIdOf,
   touPeakPctOf,
 } from '../lib/solar';
+import { backupHours, usableKwh } from '../lib/battery';
 import { TNB_2025, tnbTariffRows } from '../lib/tnbTariff';
 import { DEFAULT_SETTINGS } from '../lib/defaults';
 import { money, num } from '../lib/format';
-import { preparedBy as preparedByOf, fillTerms, inverterLine, issuedAt, longDate, panelLine, paragraphs, quoteFor, quoteNumber, shortName, validUntil } from '../lib/proposal';
+import { preparedBy as preparedByOf, batteryLine, fillTerms, inverterLine, issuedAt, longDate, panelLine, paragraphs, quoteFor, quoteNumber, shortName, validUntil } from '../lib/proposal';
 import { CATEGORY_LABEL } from '../lib/billAnalysis';
 import SolarMap from './SolarMap';
 import environmentPhoto from '../assets/environment.jpg';
@@ -241,10 +244,13 @@ const StandardProposal = forwardRef<HTMLElement, { project: Project; settings: D
     });
   }
 
+  const bat = p.battery && p.battery.kwh > 0 ? p.battery : null;
+  const batSpec = batterySpecOf(p);
   const warranties = [
     `${s.panelWarrantyYears} Year Panel Product Warranty`,
     `${s.performanceWarrantyYears} Year Panel Performance Warranty`,
     `${s.inverterWarrantyYears} Year Inverter Product Warranty`,
+    ...(bat ? [`${s.batteryWarrantyYears} Year Battery Warranty`] : []),
   ].join(', ');
 
   pages.push({
@@ -266,7 +272,7 @@ const StandardProposal = forwardRef<HTMLElement, { project: Project; settings: D
           )}
         </div>
         <h3 className="mt-6 text-center text-xl font-light text-slate-800">Your Solution</h3>
-        <div className={`mt-3 grid gap-4 ${r('sm:grid-cols-2', 'grid-cols-2')}`}>
+        <div className={`mt-3 grid gap-4 ${bat ? r('sm:grid-cols-3', 'grid-cols-3') : r('sm:grid-cols-2', 'grid-cols-2')}`}>
           <div className="border border-slate-200 p-3 text-xs leading-relaxed text-slate-800">
             <p className="mb-1 text-sm">Solar Panels</p>
             {qi.panelBrand && <p className="font-bold">{qi.panelBrand}</p>}
@@ -293,6 +299,21 @@ const StandardProposal = forwardRef<HTMLElement, { project: Project; settings: D
               {qi.inverterQty} x {qi.inverterModel || `${num(qi.inverterKw / qi.inverterQty, 1)} kW inverter`}
             </p>
           </div>
+          {bat && batSpec && (
+            <div className="border border-slate-200 p-3 text-xs leading-relaxed text-slate-800">
+              <p className="mb-1 text-sm">Battery Storage</p>
+              {(bat.brand ?? s.batteryBrand) && <p className="font-bold">{bat.brand ?? s.batteryBrand}</p>}
+              <p>
+                <strong>{num(bat.kwh, 1)} kWh</strong> capacity ({num(usableKwh(batSpec), 1)} kWh usable)
+              </p>
+              <p>
+                <strong>{num(bat.kw, 1)} kW</strong> power{(bat.model ?? s.batteryModel) && ` · ${bat.model ?? s.batteryModel}`}
+              </p>
+              <p>
+                Backup: about <strong>{num(backupHours(batSpec, bat.backupLoadKw ?? 1), 1)} h</strong> at {num(bat.backupLoadKw ?? 1, 1)} kW of essential loads
+              </p>
+            </div>
+          )}
         </div>
         <p className="mt-4 text-center text-[10px] text-slate-500">Warranties: {warranties}</p>
       </div>
@@ -445,7 +466,7 @@ const StandardProposal = forwardRef<HTMLElement, { project: Project; settings: D
                   'Grid Consumption after new system (kWh)',
                   `Utility Bill before new system (${cur === 'MYR' ? 'RM' : cur})`,
                   `Utility Bill after new system (${cur === 'MYR' ? 'RM' : cur})`,
-                  'Energy Credit carried forward (kWh)',
+                  isNetMetering(p) ? 'Energy Credit carried forward (kWh)' : bat ? 'Used from Battery (kWh)' : 'Exported Solar (kWh)',
                   `Estimated Savings (${cur === 'MYR' ? 'RM' : cur})`,
                 ].map((h, i) => (
                   <th key={h} className={`px-1.5 py-2 font-semibold ${i ? 'text-right' : 'text-left'}`}>
@@ -463,7 +484,7 @@ const StandardProposal = forwardRef<HTMLElement, { project: Project; settings: D
                   <td className={cell}>{hasUse ? num(m.gridAfterKwh) : '—'}</td>
                   <td className={cell}>{hasUse ? num(m.billBefore) : '—'}</td>
                   <td className={cell}>{hasUse ? num(m.billAfter) : '—'}</td>
-                  <td className={cell}>{hasUse ? num(m.creditKwh) : '—'}</td>
+                  <td className={cell}>{hasUse ? num(isNetMetering(p) ? m.creditKwh : bat ? m.batteryKwh : m.exportKwh) : '—'}</td>
                   <td className={cell}>{num(m.savings)}</td>
                 </tr>
               ))}
@@ -477,7 +498,9 @@ const StandardProposal = forwardRef<HTMLElement, { project: Project; settings: D
             {hasUse
               ? `Projections are based on usage of ${num(energy.consumptionKwh)} kWh per year (${num(energy.consumptionKwh / 12)} kWh per month), assuming the ${tariffLabel} tariff.`
               : 'No usage was given, so every kWh of solar is counted as a saving at the average rate.'}{' '}
-            Solar beyond your own use is exported, and its kWh offset grid use in later months of the same year (net energy metering). Taxes
+            {isNetMetering(p)
+              ? 'Solar beyond your own use is exported, and its kWh offset grid use in later months of the same year (net energy metering).'
+              : `Solar beyond your daytime use${bat ? ' charges the battery for the evening; the rest' : ''} is exported and credited at ${money(p.energy.exportRate ?? 0, cur, 2)} per kWh.`} Taxes
             (SST, KWTBB) are not included.
           </p>
           <p>Your electricity tariff rates may change as a result of installing the system. You should contact your electricity retailer for further information.</p>
@@ -553,8 +576,26 @@ const StandardProposal = forwardRef<HTMLElement, { project: Project; settings: D
                 {panelLine(p, qi)}
                 <br />
                 {inverterLine(qi)}
+                {bat && (
+                  <>
+                    <br />
+                    {batteryLine(p, s)}
+                  </>
+                )}
               </td>
             </tr>
+            {bat && (
+              <>
+                <tr className={rowCls}>
+                  <td className="w-3/5 px-3 py-2.5">Solar PV System</td>
+                  <td className="px-3 py-2.5">{money(qi.solarPrice, cur, 2)}</td>
+                </tr>
+                <tr className={rowCls}>
+                  <td className="px-3 py-2.5">Battery Storage (BESS)</td>
+                  <td className="px-3 py-2.5">{money(qi.batteryPrice, cur, 2)}</td>
+                </tr>
+              </>
+            )}
             <tr className={rowCls}>
               <td className="w-3/5 px-3 py-2.5">Total System Price</td>
               <td className="px-3 py-2.5">{money(qi.totalPrice, cur, 2)}</td>

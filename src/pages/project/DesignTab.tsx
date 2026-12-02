@@ -8,6 +8,7 @@ import { geocode } from '../../lib/api';
 import { compass, facesPatch, layoutPanels, recommendedKw, systemKw } from '../../lib/solar';
 import { num } from '../../lib/format';
 import SolarMap from '../../components/SolarMap';
+import BatteryCard from '../../components/BatteryCard';
 import { NumberField } from '../../components/ui';
 
 /** drop near-duplicate consecutive points (a double-click fires two clicks first) */
@@ -434,6 +435,7 @@ function RoofDesign({ project: p }: { project: Project }) {
             <NumberField label="Panel gap" suffix="m" value={d.gap} min={0} step={0.01} onChange={(v) => updateDesign(p.id, { gap: Math.max(0, v) })} />
           </div>
         </section>
+        <BatteryCard project={p} />
       </aside>
     </div>
   );
