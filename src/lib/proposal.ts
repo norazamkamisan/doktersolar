@@ -1,6 +1,6 @@
 import type { Project, Settings } from '../types';
 import { money, num } from './format';
-import { netSystemPrice, totalSystemPrice } from './solar';
+import { batteryPrice, netSystemPrice, solarSystemPrice, totalSystemPrice } from './solar';
 
 /** "Mohamad Faiz Bin Ibrahim" → "Mohamad Faiz" (drops bin/binti/a/l/a/p and what follows). */
 export function shortName(full: string): string {
@@ -54,6 +54,10 @@ export interface QuoteInfo {
   inverterModel: string;
   inverterKw: number;
   inverterQty: number;
+  /** solar part of the price (before any discount) */
+  solarPrice: number;
+  /** battery (BESS) part of the price; 0 without a battery */
+  batteryPrice: number;
   totalPrice: number;
   discount: number;
   netPrice: number;
@@ -75,6 +79,8 @@ export function quoteFor(p: Project, s: Settings): QuoteInfo {
     inverterModel: q.inverterModel ?? '',
     inverterKw: q.inverterKw ?? suggestInverterKw(p.systemKw),
     inverterQty: q.inverterQty ?? 1,
+    solarPrice: solarSystemPrice(p),
+    batteryPrice: batteryPrice(p),
     totalPrice,
     discount: totalPrice - netPrice,
     netPrice,
@@ -90,6 +96,14 @@ export function panelLine(p: Project, qi: QuoteInfo): string {
 }
 
 /** "1 x S5-GR3P5K (SOLIS)" or "1 x 5 kW inverter (Solis / Sungrow or equivalent)" */
+/** "1 x Sungrow SBR096 battery, 9.6 kWh / 5 kW" */
+export function batteryLine(p: Project, s: Settings): string {
+  const b = p.battery;
+  if (!b || b.kwh <= 0) return '';
+  const name = [b.brand ?? s.batteryBrand, b.model ?? s.batteryModel].filter(Boolean).join(' ');
+  return `1 x ${name ? `${name} ` : ''}battery storage, ${num(b.kwh, 1)} kWh / ${num(b.kw, 1)} kW`;
+}
+
 export function inverterLine(qi: QuoteInfo): string {
   const what = qi.inverterModel || `${num(qi.inverterKw / qi.inverterQty, 1)} kW inverter`;
   return `${qi.inverterQty} x ${what}${qi.inverterBrand ? ` (${qi.inverterBrand})` : ''}`;

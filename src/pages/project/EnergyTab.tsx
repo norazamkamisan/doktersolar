@@ -15,6 +15,7 @@ import {
   monthBill,
   isTouModel,
   maxDemandOf,
+  daytimeUsePctOf,
   tariffModelOf,
   touPeakPctOf,
   usesMaxDemandModel,
@@ -174,6 +175,40 @@ export default function EnergyTab({ project: p }: { project: Project }) {
               <span className="font-medium text-slate-700">{money(monthBill(p, energy.consumptionKwh / 12, settings.fixedCharge), currency)}</span> a month
               {tariffModelOf(p) !== 'flat' ? ` (AFA ${num(currentAfaSen(), 2)} sen/kWh, before taxes)` : ''}.
             </p>
+          )}
+          <div>
+            <label className="label" htmlFor="export-credit">
+              Exported solar
+            </label>
+            <select
+              id="export-credit"
+              className="input"
+              value={e.exportRate == null ? 'net' : 'paid'}
+              onChange={(ev) => updateEnergy(p.id, { exportRate: ev.target.value === 'net' ? undefined : (e.exportRate ?? 0) })}
+            >
+              <option value="net">Net metering: each exported kWh offsets one bought</option>
+              <option value="paid">Paid per kWh exported (or nothing)</option>
+            </select>
+          </div>
+          {e.exportRate != null && (
+            <NumberField
+              label="Paid for each exported kWh"
+              suffix={`${currency}/kWh`}
+              value={e.exportRate}
+              min={0}
+              step={0.01}
+              onChange={(v) => updateEnergy(p.id, { exportRate: Math.max(0, v) })}
+            />
+          )}
+          {e.exportRate != null && (
+            <NumberField
+              label="Use while the sun is up"
+              suffix="%"
+              value={daytimeUsePctOf(p)}
+              min={0}
+              step={5}
+              onChange={(v) => updateEnergy(p.id, { daytimeUsePct: Math.min(100, Math.max(0, v)) })}
+            />
           )}
           <NumberField label="Installed price" suffix={`${currency}/W`} value={e.pricePerWatt} min={0} step={0.05} onChange={(v) => updateEnergy(p.id, { pricePerWatt: v })} />
           <div className="grid grid-cols-2 gap-3">

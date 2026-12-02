@@ -177,6 +177,28 @@ function AdminSettings() {
               onChange={(v) => updateSettings({ inverterWarrantyYears: Math.max(0, Math.round(v)) })}
             />
           </div>
+          <h3 className="mb-3 mt-6 font-medium text-slate-900">Battery storage (BESS)</h3>
+          <p className="mb-3 text-sm text-slate-500">Used when a battery is added to a project (Design tab); each project can change them.</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Battery brand" value={s.batteryBrand} placeholder="e.g. Sungrow" onChange={(e) => updateSettings({ batteryBrand: e.target.value })} />
+            <Field label="Battery model" value={s.batteryModel} placeholder="e.g. SBR096" onChange={(e) => updateSettings({ batteryModel: e.target.value })} />
+            <NumberField
+              label="Battery price per kWh (installed)"
+              suffix={`${s.currency}/kWh`}
+              value={s.batteryPricePerKwh}
+              min={0}
+              step={50}
+              onChange={(v) => updateSettings({ batteryPricePerKwh: Math.max(0, v) })}
+            />
+            <NumberField
+              label="Battery warranty"
+              suffix="years"
+              value={s.batteryWarrantyYears}
+              min={0}
+              step={1}
+              onChange={(v) => updateSettings({ batteryWarrantyYears: Math.max(0, Math.round(v)) })}
+            />
+          </div>
         </section>
 
         <ProposalSettings s={s} />

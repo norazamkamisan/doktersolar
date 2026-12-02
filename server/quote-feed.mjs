@@ -10,10 +10,18 @@ export const DEFAULT_STATUSES = ['Proposal Sent', 'Won', 'Installed'];
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : Number(v) || 0);
 
-/** Same rule as totalSystemPrice() in src/lib/solar.ts: the quoted price, else kWp × price per watt. */
+/** Same rule as batteryPrice() in src/lib/solar.ts: as typed, else kWh × price per kWh; 0 without a battery. */
+export function batteryPrice(p) {
+  const b = p?.battery;
+  if (!b || num(b.kwh) <= 0) return 0;
+  return num(b.price) > 0 ? num(b.price) : num(b.kwh) * num(b.pricePerKwh);
+}
+
+/** Same rule as totalSystemPrice() in src/lib/solar.ts: the quoted solar price (else kWp × price per watt), plus any battery. */
 export function totalPrice(p) {
   const q = num(p?.quote?.systemPrice);
-  return q > 0 ? q : num(p?.systemKw) * 1000 * num(p?.energy?.pricePerWatt);
+  const solar = q > 0 ? q : num(p?.systemKw) * 1000 * num(p?.energy?.pricePerWatt);
+  return solar + batteryPrice(p);
 }
 
 function systemText(p, s) {
@@ -29,7 +37,9 @@ function systemText(p, s) {
   const inv = p.quote?.inverterModel || s?.inverter || '';
   const kw = num(p.quote?.inverterKw);
   const inverter = inv || kw ? `${qty} x ${kw ? `${kw} kW ` : ''}inverter${inv ? ` (${inv})` : ''}` : '';
-  return [panels, inverter].filter(Boolean).join(' + ');
+  const b = p.battery;
+  const battery = b && num(b.kwh) > 0 ? `${num(b.kwh)} kWh battery${b.model || s?.batteryModel ? ` (${b.model || s.batteryModel})` : ''}` : '';
+  return [panels, inverter, battery].filter(Boolean).join(' + ');
 }
 
 /**
@@ -54,6 +64,8 @@ export function buildFeed(data, opts = {}) {
         address: p.address ?? '',
         status: p.status,
         systemKw: num(p.systemKw),
+        batteryKwh: num(p.battery?.kwh),
+        batteryPrice: Math.round(batteryPrice(p) * 100) / 100,
         panelCount: num(p.panelCount),
         system: systemText(p, s),
         totalSystemPrice: Math.round(total * 100) / 100,

@@ -1,4 +1,5 @@
 import type { DesignSettings, LatLng, Project, RoofFace } from '../types';
+import { monthFlow, type BatterySpec } from './battery';
 import { TNB_TARIFF_NAME, tnbBill, tnbKwhForBill, type TnbOptions, type TnbTariffId } from './tnbTariff';
 
 /* ------------------------------------------------------------------ */
@@ -278,9 +279,22 @@ export function degradationText(e: Pick<Project['energy'], 'firstYearDegradation
 }
 
 /** Price before any discount: the quoted price, or kWp × price per watt. */
-export function totalSystemPrice(p: Project): number {
+/** The solar part of the price: the quoted price, or kWp × price per watt. */
+export function solarSystemPrice(p: Project): number {
   const q = p.quote?.systemPrice;
   return q != null && q > 0 ? q : p.systemKw * 1000 * p.energy.pricePerWatt;
+}
+
+/** The battery (BESS) price: as typed for the project, else kWh × price per kWh; 0 without one. */
+export function batteryPrice(p: Pick<Project, 'battery'>): number {
+  const b = p.battery;
+  if (!b || b.kwh <= 0) return 0;
+  return b.price != null && b.price > 0 ? b.price : b.kwh * b.pricePerKwh;
+}
+
+/** Solar plus battery, before any discount. */
+export function totalSystemPrice(p: Project): number {
+  return solarSystemPrice(p) + batteryPrice(p);
 }
 
 /** What the customer pays: total price less any discount or rebate. */
@@ -389,49 +403,102 @@ export interface BillMonth {
   usageKwh: number;
   /** grid use before solar, kWh (= usage) */
   gridBeforeKwh: number;
-  /** grid use with solar after using carried credit, kWh */
+  /** grid use with solar (and battery), after any net-metering credit, kWh */
   gridAfterKwh: number;
   billBefore: number;
   billAfter: number;
-  /** exported kWh carried to later months */
+  /** net metering: exported kWh carried to later months */
   creditKwh: number;
+  /** export payment: money credit carried to later months */
+  creditRm: number;
+  /** solar sent to the grid, kWh */
+  exportKwh: number;
+  /** used from the battery, kWh */
+  batteryKwh: number;
   savings: number;
 }
 
+/** Share of use while the sun is up, %: as set, else 30% for homes (TNB Domestic) and 70% for others. */
+export function daytimeUsePctOf(p: Pick<Project, 'energy' | 'bill'>): number {
+  if (p.energy.daytimeUsePct != null) return p.energy.daytimeUsePct;
+  const t = tariffModelOf(p);
+  return t === 'tnb' || t === 'tnb-tou' ? 30 : 70;
+}
+
+/** Whether exported solar is credited in full (net metering) rather than paid at a rate. */
+export const isNetMetering = (p: Pick<Project, 'energy'>) => p.energy.exportRate == null;
+
+/** The project's battery for the energy maths, or null. */
+export const batterySpecOf = (p: Pick<Project, 'battery'>): BatterySpec | null =>
+  p.battery && p.battery.kwh > 0 ? { kwh: p.battery.kwh, usablePct: p.battery.usablePct, efficiencyPct: p.battery.efficiencyPct } : null;
+
 /**
  * One year of monthly bills with and without solar. Use is spread over the months by their number
- * of days. Solar first covers that month's use; extra solar is exported and its kWh offset grid
- * use in later months of the same year (net energy metering); credit left at the end of the year
- * is lost. Each bill is then worked out on the kWh actually bought from the grid, so tariff bands,
+ * of days, and each bill is worked out on the kWh actually bought from the grid, so tariff bands,
  * the retail charge and AFA waivers and the Energy Efficiency Incentive follow the lower use.
- * Prices rise by the escalation rate each year. With no known use, every kWh of solar counts as a
- * saving at the average rate.
+ * Prices rise by the escalation rate each year.
+ *
+ * - Net metering (no export rate set): solar first covers the month's use; extra solar is exported
+ *   and its kWh offset grid use in later months of the same year; credit left at the year end is
+ *   lost. A battery gains nothing on the bill here (see lib/battery.ts), so it isn't counted.
+ * - Export paid at a rate: solar covers daytime use, then charges the battery (if any) for the
+ *   evening, and the rest is exported and paid at the rate, as a credit on later bills in the year.
+ *
+ * With no known use, every kWh of solar counts as a saving at the average rate.
  */
 export function billYear(p: Project, monthlyGenKwh: number[], year: number, fixedCharge = 0): BillMonth[] {
   const e = p.energy;
   const rise = Math.pow(1 + e.escalation / 100, year - 1);
   const factor = outputFactor(e, year);
   const annualUse = annualUsageKwh(p);
+  const netMetering = isNetMetering(p);
+  const battery = netMetering ? null : batterySpecOf(p);
+  const daytime = daytimeUsePctOf(p);
   let creditKwh = 0;
+  let creditRm = 0;
   return monthlyGenKwh.map((g0, m) => {
     const solarKwh = g0 * factor;
+    const base = { month: MONTHS[m], solarKwh, creditKwh: 0, creditRm: 0, exportKwh: 0, batteryKwh: 0 };
     if (annualUse <= 0) {
       const savings = solarKwh * e.tariff * rise;
-      return { month: MONTHS[m], solarKwh, usageKwh: 0, gridBeforeKwh: 0, gridAfterKwh: 0, billBefore: 0, billAfter: 0, creditKwh: 0, savings };
+      return { ...base, usageKwh: 0, gridBeforeKwh: 0, gridAfterKwh: 0, billBefore: 0, billAfter: 0, savings };
     }
     const usageKwh = (annualUse * DAYS[m]) / 365;
-    let gridAfterKwh = usageKwh - solarKwh;
-    if (gridAfterKwh < 0) {
-      creditKwh += -gridAfterKwh;
-      gridAfterKwh = 0;
-    } else {
-      const used = Math.min(creditKwh, gridAfterKwh);
-      creditKwh -= used;
-      gridAfterKwh -= used;
-    }
     const billBefore = monthBill(p, usageKwh, fixedCharge) * rise;
-    const billAfter = monthBill(p, gridAfterKwh, fixedCharge) * rise;
-    return { month: MONTHS[m], solarKwh, usageKwh, gridBeforeKwh: usageKwh, gridAfterKwh, billBefore, billAfter, creditKwh, savings: billBefore - billAfter };
+
+    if (netMetering) {
+      let gridAfterKwh = usageKwh - solarKwh;
+      const exportKwh = Math.max(0, -gridAfterKwh);
+      if (gridAfterKwh < 0) {
+        creditKwh += -gridAfterKwh;
+        gridAfterKwh = 0;
+      } else {
+        const used = Math.min(creditKwh, gridAfterKwh);
+        creditKwh -= used;
+        gridAfterKwh -= used;
+      }
+      const billAfter = monthBill(p, gridAfterKwh, fixedCharge) * rise;
+      return { ...base, usageKwh, gridBeforeKwh: usageKwh, gridAfterKwh, billBefore, billAfter, creditKwh, exportKwh, savings: billBefore - billAfter };
+    }
+
+    const f = monthFlow(solarKwh, usageKwh, DAYS[m], daytime, battery);
+    creditRm += f.exported * (e.exportRate ?? 0) * rise;
+    const bought = monthBill(p, f.imported, fixedCharge) * rise;
+    const used = Math.min(creditRm, bought);
+    creditRm -= used;
+    const billAfter = bought - used;
+    return {
+      ...base,
+      usageKwh,
+      gridBeforeKwh: usageKwh,
+      gridAfterKwh: f.imported,
+      billBefore,
+      billAfter,
+      creditRm,
+      exportKwh: f.exported,
+      batteryKwh: f.discharged,
+      savings: billBefore - billAfter,
+    };
   });
 }
 
