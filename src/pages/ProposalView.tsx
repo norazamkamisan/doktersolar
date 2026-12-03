@@ -3,6 +3,8 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useProject, useSettings } from '../lib/store';
 import { readSharePayload, shareFragment, type SharePayload } from '../lib/api';
+import { sharedView } from '../lib/share';
+import { DEFAULT_SETTINGS } from '../lib/defaults';
 import ProposalDocument from '../components/ProposalDocument';
 import ProposalActions from '../components/ProposalActions';
 import { LogoMark } from '../components/Logo';
@@ -51,8 +53,9 @@ export default function ProposalView() {
   }, [local, localSettings]);
 
   // live data wins on the installer's own browser; customers see the shared snapshot
-  const project = local ?? shared?.p;
-  const settings = local || !shared ? localSettings : { ...shared.s, logo: null, coverImage: null };
+  const view = !local && shared ? sharedView(shared, DEFAULT_SETTINGS) : null;
+  const project = local ?? view?.project;
+  const settings = view?.settings ?? localSettings;
 
   if (loading) {
     return (

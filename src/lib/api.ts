@@ -1,5 +1,8 @@
-import type { LatLng, Project, PvWattsResult, Settings } from '../types';
+import type { Project, PvWattsResult, Settings } from '../types';
 import { layoutPanels, systemKw } from './solar';
+import { buildPayload, normalizeSharePayload, type SharePayload } from './share';
+
+export type { SharePayload } from './share';
 
 export interface GeocodeResult {
   lat: number;
@@ -97,11 +100,8 @@ async function pvWattsArray(lat: number, lng: number, kw: number, tilt: number, 
 /* itself in the URL (base64url JSON) and works on any device.         */
 /* ------------------------------------------------------------------ */
 
-export interface SharePayload {
-  p: Project;
-  /** images (logo, cover photo, case-study pictures) are left out to keep links short */
-  s: Omit<Settings, 'logo' | 'coverImage'>;
-}
+// The payload is an allow-list of what the proposal page shows (see lib/share.ts): anyone with
+// the link can decode it, so internal data must never go in it.
 
 // Two fragment formats:
 //   #z=<base64url(deflate-raw(JSON))>   compressed, about half the length (current)
@@ -121,15 +121,6 @@ function base64UrlToBytes(b64: string): Uint8Array {
 async function pipeBytes(bytes: Uint8Array, stream: CompressionStream | DecompressionStream): Promise<Uint8Array> {
   const out = new Blob([bytes]).stream().pipeThrough(stream);
   return new Uint8Array(await new Response(out).arrayBuffer());
-}
-
-function buildPayload(p: Project, s: Settings): SharePayload {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { logo: _logo, coverImage: _cover, caseStudies, ...others } = s;
-  const rest = { ...others, caseStudies: (caseStudies ?? []).map((c) => ({ ...c, image: null })) };
-  const round = (ring: LatLng[]) => ring.map(([a, b]) => [+a.toFixed(7), +b.toFixed(7)] as LatLng);
-  const design = { ...p.design, roof: round(p.design.roof), extraRoofs: p.design.extraRoofs?.map((f) => ({ ...f, roof: round(f.roof) })) };
-  return { p: { ...p, notes: '', design }, s: rest };
 }
 
 /** The `#z=…` (or `#d=…`) fragment that carries a proposal. */
@@ -155,7 +146,8 @@ export async function readSharePayload(hash: string): Promise<SharePayload | nul
   try {
     let bytes = base64UrlToBytes(m[2]);
     if (m[1] === 'z') bytes = await pipeBytes(bytes, new DecompressionStream('deflate-raw'));
-    return JSON.parse(new TextDecoder().decode(bytes)) as SharePayload;
+    // older links carried the whole project and settings: keep only the allow-listed fields
+    return normalizeSharePayload(JSON.parse(new TextDecoder().decode(bytes)));
   } catch {
     return null;
   }
