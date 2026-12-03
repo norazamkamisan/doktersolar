@@ -7,13 +7,13 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/middleware.test.mjs tests/data-merge.test.mjs tests/tnb-tariff.test.mjs tests/battery.test.mjs tests/logins.test.mjs tests/photos.test.mjs tests/quote-feed.test.mjs tests/zero-capex.test.mjs",
+    "test": "node --test tests/share.test.mjs tests/middleware.test.mjs tests/data-merge.test.mjs tests/tnb-tariff.test.mjs tests/battery.test.mjs tests/logins.test.mjs tests/photos.test.mjs tests/quote-feed.test.mjs tests/zero-capex.test.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
     "@vercel/analytics": "2.0.1",
-    "@vercel/functions": "3.9.9",
+    "@vercel/functions": "3.12.1",
     "@vercel/speed-insights": "2.0.0",
     "html-to-image": "1.11.13",
     "jspdf": "4.2.1",
@@ -23,7 +23,7 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-leaflet": "4.2.1",
-    "react-router-dom": "6.28.0",
+    "react-router-dom": "6.30.6",
     "recharts": "2.13.3"
   },
   "devDependencies": {
