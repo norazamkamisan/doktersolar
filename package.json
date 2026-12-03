@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@vercel/analytics": "2.0.1",
-    "@vercel/functions": "3.9.9",
+    "@vercel/functions": "3.12.1",
     "@vercel/speed-insights": "2.0.0",
     "html-to-image": "1.11.13",
     "jspdf": "4.2.1",
@@ -23,7 +23,7 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-leaflet": "4.2.1",
-    "react-router-dom": "6.28.0",
+    "react-router-dom": "6.30.6",
     "recharts": "2.13.3"
   },
   "devDependencies": {
