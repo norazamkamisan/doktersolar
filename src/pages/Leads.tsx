@@ -5,11 +5,13 @@ import { useProjects, useSettings } from '../lib/store';
 import { money, relative } from '../lib/format';
 import { Empty, PageHeader } from '../components/ui';
 import NewProjectModal from '../components/NewProjectModal';
+import { pullLeadInbox, useLeadInbox } from '../lib/leadInbox';
 
 export default function Leads() {
   const projects = useProjects();
   const { currency } = useSettings();
   const [newOpen, setNewOpen] = useState(false);
+  const inbox = useLeadInbox();
   const leads = useMemo(() => projects.filter((p) => p.status === 'Lead').sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [projects]);
 
   return (
@@ -23,6 +25,19 @@ export default function Leads() {
           </button>
         }
       />
+      {inbox.configured && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-600">
+          <span>
+            Hot leads from the Marketing app come in automatically
+            {inbox.lastRun ? ` · last checked ${relative(inbox.lastRun)}` : ''}
+            {inbox.added || inbox.updated ? ` · ${inbox.added} new, ${inbox.updated} updated` : ''}
+          </span>
+          <button className="btn-secondary" onClick={() => void pullLeadInbox(true)}>
+            Check now
+          </button>
+        </div>
+      )}
+      {inbox.error && <p className="mb-4 text-sm text-red-600">Marketing lead inbox: {inbox.error}</p>}
       {leads.length ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {leads.map((p) => (

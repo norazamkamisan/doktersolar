@@ -6,6 +6,7 @@ import NewProjectModal from './NewProjectModal';
 import SyncStatus from './SyncStatus';
 import InstallApp from './InstallApp';
 import { useMe } from '../lib/sync';
+import { useLeadInboxAutoPull } from '../lib/leadInbox';
 import { useCurrentName } from './Salespeople';
 import { initials } from '../lib/format';
 
@@ -21,6 +22,7 @@ const NAV = [
 ];
 
 export default function Layout() {
+  useLeadInboxAutoPull();
   const [navOpen, setNavOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [q, setQ] = useState('');

@@ -74,3 +74,24 @@ export async function writeFile({ key, fileId }, text) {
   );
   if (!res.ok) throw await driveError(res, 'save');
 }
+
+/** Values of a range in a Google Sheet shared with the service account (the drive scope covers Sheets). */
+export async function readSheet({ key }, spreadsheetId, range) {
+  const token = await accessToken(key);
+  const res = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  if (!res.ok) throw await driveError(res, 'read the lead sheet');
+  return (await res.json()).values || [];
+}
+
+/** Writes values (as plain text, never formulas) to a range in a shared Google Sheet. */
+export async function writeSheet({ key }, spreadsheetId, range, values) {
+  const token = await accessToken(key);
+  const res = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}?valueInputOption=RAW`,
+    { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ values }) },
+  );
+  if (!res.ok) throw await driveError(res, 'update the lead sheet');
+}
