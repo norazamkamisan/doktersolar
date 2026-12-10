@@ -65,8 +65,11 @@ Five sample projects in Malaysia are seeded on first load. Default currency is *
 doktersolar/
 ├─ vercel.json                  # Vercel build + SPA rewrite
 ├─ middleware.js                # sign-in gate: checks the session cookie (Vercel Routing Middleware)
-├─ api/login.js                 # sign in: admin (SITE_PASSWORD) or a salesperson's login
-├─ api/users.js                 # salesperson logins (admin only)
+├─ api/login.js                 # sign in: named admins and salespeople (and the shared site password until named admins exist)
+├─ api/users.js                 # admin and salesperson logins (admin only)
+├─ api/backup.js                # daily backup of the data file (Vercel Cron)
+├─ server/rate-limit.mjs        # failed sign-in limits (Upstash Redis)
+├─ server/password-policy.mjs   # rules for new passwords
 ├─ api/photos.js                # site visit photos in the owner's Google Drive
 ├─ api/google-connect.js        # connect Google Drive for photos (admin)
 ├─ api/google-callback.js       # Google's consent screen returns here
@@ -213,17 +216,28 @@ Photos then go to a **DokterSolar photos** folder (one subfolder per project). W
 
 The app sits behind a sign-in, checked on Vercel's servers by [`middleware.js`](middleware.js) before any page or API is served.
 
-- **Admin:** sign in with Login ID left empty (or `admin`) and the site password, `SITE_PASSWORD`. The admin sees everything, changes settings and manages salesperson logins.
+- **Admins:** each admin has their own login ID and password, added under **Settings → Company → Admin logins**. Admins see everything, change settings and manage logins. Every save records who made it (`updatedBy` on the project, shown as "Last saved by"; deletions are recorded with who and when in the data file).
+- **The shared admin login** (Login ID left empty or `admin`, and the site password `SITE_PASSWORD`) is for getting started: it stops working, and its open sessions end, as soon as the first named admin login exists. In an emergency (every admin locked out), add `ALLOW_SITE_PASSWORD_LOGIN` = `1` in Vercel, redeploy, sign in with the site password, fix the logins, then remove it again.
 - **Salespeople:** the admin gives each salesperson a login ID and password under **Settings → Company → Sales team**. A salesperson sees and edits only projects assigned to them; their new projects are assigned to them automatically; they can't open Settings. This is enforced by the server ([`server/access.mjs`](server/access.mjs)): `/api/data` only sends their own projects and refuses changes to anyone else's or to settings.
-- **Where logins are kept:** in the Google Drive data file, as salted PBKDF2-SHA256 hashes (never the passwords). They are never sent to the app. Changing a salesperson's password or login ID, or removing it, signs them out everywhere. Salesperson logins need the [Google Drive storage](#shared-data-in-google-drive); without it only the admin password works.
+- **Where logins are kept:** in the Google Drive data file, as salted PBKDF2-SHA256 hashes (never the passwords). They are never sent to the app. Changing someone's password or login ID, or removing it, signs them out everywhere. Named logins need the [Google Drive storage](#shared-data-in-google-drive); without it only the site password works.
+- **Passwords:** new passwords need at least 10 characters, can't be a common password (or one with digits added) and can't contain the login ID. Existing passwords keep working until they're next changed.
 - **Shared devices:** when a different person signs in on a device, the projects cached in that browser are cleared and reloaded from the server for the new person.
 
-- **Set the password:** go to **Project → Settings → Environment Variables** and add `SITE_PASSWORD` as a **Secret** for Production (and Preview if you want previews protected too), then redeploy. Use a long password. There's no lockout, only a short delay after each wrong guess.
-- **If it's missing, the site stays closed:** without `SITE_PASSWORD` the app shows "Login isn't set up yet" instead of opening to everyone.
+- **Set the secrets:** in **Project → Settings → Environment Variables**, add as **Secrets** for Production (and Preview if you want previews protected too), then redeploy:
+  - `SESSION_SECRET`: a random value of 32+ bytes that signs sessions (generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`). Until it's set, `SITE_PASSWORD` signs sessions instead. Adding or changing it signs everyone out once, so do it at a quiet time and tell the team.
+  - `SITE_PASSWORD`: the shared admin login, needed only until named admins exist.
+- **Failed sign-in limits:** add **Upstash Redis** from Vercel's **Storage / Marketplace** tab (free tier) and connect it to the project; it sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Then 10 failed attempts per login ID, or 30 from one IP address, within 15 minutes block further sign-ins for the rest of that window. Without Redis (or if it's down) there's no lockout, only a short delay after each wrong guess.
+- **If no secret is set, the site stays closed:** the app shows "Login isn't set up yet" instead of opening to everyone.
 - **What stays public:** shared proposal links (`/proposals/<id>`) open without a password so customers can view them. The `/proposals` list, every other page and `/api/pvwatts` need a sign-in.
-- **Sessions:** signing in sets a signed, HttpOnly cookie for 30 days naming the role and user. **Sign out** is at the bottom of the sidebar. Changing `SITE_PASSWORD` signs everyone out, salespeople included.
+- **Sessions:** signing in sets a signed, HttpOnly cookie for 30 days naming the role and user. **Sign out** is at the bottom of the sidebar. Changing `SESSION_SECRET` signs everyone out.
 - **Local development:** `npm run dev` and `npm run preview` don't run the middleware, so no password is needed locally.
 - **Tests:** `npm test` checks the middleware (redirects, sessions, wrong passwords, open-redirect protection, closed by default) and the logins against a fake Google Drive (who sees which projects, refused changes, password changes signing people out). The GitHub build runs these tests too.
+
+### Daily backups
+
+Once a day (02:00 Malaysia time) Vercel Cron calls `/api/backup`, which saves a copy of the data file as `doktersolar-data-<date>.json` in a **DokterSolar backups** folder in your Google Drive and keeps the last 30 (older copies go to the Drive bin). It uses the same Google connection as photos, so connect that first (Settings → Photos in Google Drive). The connection's token is left out of the copy.
+
+Setup: in **Project → Settings → Environment Variables**, add `CRON_SECRET` (a random value, like `SESSION_SECRET`) for Production and redeploy. Vercel sends it with each cron call; without it the backup refuses to run. Check runs under **Project → Settings → Cron Jobs** (or the Functions logs). To restore, save a copy of the current data file, copy a backup's contents over it, then connect Google Drive again in Settings (backups don't hold the connection).
 
 Vercel's own "Password Protection" is a paid Pro feature. This middleware does the same job on the free Hobby plan.
 

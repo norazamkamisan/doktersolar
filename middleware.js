@@ -198,9 +198,10 @@ function privacyPage() {
       `<h1>Privacy policy</h1>
        <p class="muted">DokterSolar is a private workspace for a solar installer's own team. It is not a public service.</p>
        <h2 style="font-size:15px;margin:18px 0 6px">What it stores</h2>
-       <p class="muted">Customer projects, proposals and site visit checklists entered by the team, kept in the company's own Google Drive. Site visit photos are uploaded to a "DokterSolar photos" folder in the company's Google Drive.</p>
+       <p class="muted">Customer projects, proposals and site visit checklists entered by the team, kept in one data file in the company's own Google Drive. Site visit photos are uploaded to a "DokterSolar photos" folder, and a daily copy of the data file (the last 30 days) to a "DokterSolar backups" folder, in the company's Google Drive.</p>
        <h2 style="font-size:15px;margin:18px 0 6px">Google account access</h2>
-       <p class="muted">When the company connects its Google Drive for photos, DokterSolar asks only for the <code>drive.file</code> permission: it can create and manage the files it makes itself, and cannot see any other files in that Drive. The connection can be removed at any time in Settings, or from the Google account's security settings.</p>
+       <p class="muted">The data file is read and saved by a Google service account belonging to the company. It can reach only the files the company has shared with it, not the rest of the company's Drive.</p>
+       <p class="muted">When the company connects its Google Drive for photos and backups, DokterSolar asks only for the <code>drive.file</code> permission: it can create and manage the files it makes itself, and cannot see any other files in that Drive. The connection can be removed at any time in Settings, or from the Google account's security settings.</p>
        <h2 style="font-size:15px;margin:18px 0 6px">Sharing</h2>
        <p class="muted">Data is not sold or shared with anyone. A customer sees only the proposal link they are sent.</p>
        <h2 style="font-size:15px;margin:18px 0 6px">Contact</h2>
