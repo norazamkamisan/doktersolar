@@ -70,6 +70,7 @@ const project = {
   monthlyBill: 450,
   status: 'Proposal Sent',
   notes: 'SECRET-notes',
+  updatedBy: 'SECRET-updated-by',
   createdAt: '2026-10-01T00:00:00.000Z',
   updatedAt: '2026-11-20T00:00:00.000Z',
   design: {
@@ -162,7 +163,7 @@ const project = {
 };
 
 const FORBIDDEN_KEYS = [
-  'costing', 'cashflow', 'siteVisit', 'salespersonId', 'notes', 'salespeople', 'priceList',
+  'costing', 'cashflow', 'siteVisit', 'salespersonId', 'notes', 'updatedBy', 'salespeople', 'priceList',
   'accountNo', 'invoiceNo', 'meterNo', 'charges', 'history', 'nem', 'postalAddress', 'premiseAddress',
   'importKwh', 'exportKwh', 'kvarh', 'powerFactor', 'deposit', 'totalDue', 'currentCharge', 'usageKwh',
   'logo', 'coverImage', 'costCategories', 'payMethods', 'markupPct', 'sstPct',

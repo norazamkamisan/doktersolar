@@ -5,7 +5,7 @@
 // sheet's id and share that sheet with the service account's email as Editor.
 import { driveConfig, readSheet, writeSheet } from '../server/drive-store.mjs';
 import { INBOX_RANGE, INBOX_TAB, leadNotes, parseInbox, projectIdFor } from '../server/lead-inbox.mjs';
-import { SIGNED_OUT, json, sessionOf } from '../server/auth.mjs';
+import { SIGNED_OUT, currentAdmin, json, sessionOf } from '../server/auth.mjs';
 
 function setup() {
   const sheetId = process.env.LEAD_INBOX_SHEET_ID?.trim();
@@ -20,6 +20,7 @@ async function guard(request) {
   if (!me) return { res: json(401, SIGNED_OUT) };
   if (me.role !== 'admin') return { res: json(403, { error: 'Only admins can take in Marketing leads.' }) };
   try {
+    if (!(await currentAdmin(request))) return { res: json(401, SIGNED_OUT) };
     return { conf: setup() };
   } catch (err) {
     return { res: json(500, { error: err.message }) };

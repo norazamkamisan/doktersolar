@@ -3,10 +3,16 @@
 //
 // Session cookie "ds_session":
 //   v2.<base64url(JSON {r: 'admin'|'sales', u: userId, v: credentialVersion, e: expirySeconds})>.<HMAC-SHA256>
-//   v1.<expiry>.<HMAC>   older admin-only sessions, still accepted as admin until they expire
-// Both are signed with SITE_PASSWORD, so changing it signs everyone out.
+//   r 'admin' with no u = the shared site-password login; with u = a named admin login.
+// (v1 admin-only sessions, last issued 2026-11-15, have all expired and are no longer accepted.)
+//
+// Signed with SESSION_SECRET (random, 32+ bytes), or SITE_PASSWORD where SESSION_SECRET isn't set
+// yet. Changing the signing secret signs everyone out.
 
 export const COOKIE = 'ds_session';
+
+/** The key that signs sessions and the Google connection's OAuth state (never a login password once SESSION_SECRET is set). */
+export const sessionSecret = () => process.env.SESSION_SECRET?.trim() || process.env.SITE_PASSWORD || '';
 export const MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
 const enc = new TextEncoder();
@@ -42,7 +48,7 @@ export async function passwordMatches(input, password) {
 }
 
 /**
- * @param {string} secret SITE_PASSWORD
+ * @param {string} secret sessionSecret()
  * @param {{ role: 'admin' | 'sales', userId?: string, version?: string }} who
  */
 export async function createSession(secret, who = { role: 'admin' }, now = Date.now()) {
@@ -53,11 +59,6 @@ export async function createSession(secret, who = { role: 'admin' }, now = Date.
 /** @returns {Promise<{ role: 'admin' | 'sales', userId: string, version: string } | null>} */
 export async function verifySession(token, secret, now = Date.now()) {
   const parts = String(token ?? '').split('.');
-  if (parts[0] === 'v1' && parts.length === 3) {
-    const exp = Number(parts[1]);
-    if (!Number.isFinite(exp) || exp * 1000 <= now) return null;
-    return safeEqual(parts[2], await hmac(secret, `ds-session.v1.${exp}`)) ? { role: 'admin', userId: '', version: '' } : null;
-  }
   if (parts[0] !== 'v2' || parts.length !== 3) return null;
   if (!safeEqual(parts[2], await hmac(secret, `ds-session.v2.${parts[1]}`))) return null;
   let p;
@@ -67,7 +68,7 @@ export async function verifySession(token, secret, now = Date.now()) {
     return null;
   }
   if (!p || !Number.isFinite(p.e) || p.e * 1000 <= now) return null;
-  if (p.r === 'admin') return { role: 'admin', userId: '', version: '' };
+  if (p.r === 'admin') return { role: 'admin', userId: typeof p.u === 'string' ? p.u : '', version: String(p.v ?? '') };
   if (p.r === 'sales' && typeof p.u === 'string' && p.u) return { role: 'sales', userId: p.u, version: String(p.v ?? '') };
   return null;
 }

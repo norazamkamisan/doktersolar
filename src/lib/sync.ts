@@ -24,6 +24,9 @@ export interface SyncStatus {
 export interface Me {
   role: 'admin' | 'sales';
   salespersonId: string | null;
+  /** a named admin login's id and name (absent for the shared admin login) */
+  adminId?: string | null;
+  name?: string;
 }
 
 interface ServerData {
@@ -200,7 +203,12 @@ async function fetchData(): Promise<ServerData | null> {
   // local dev serves the app's index.html for unknown paths: treat as "no server storage"
   if (!(res.headers.get('content-type') ?? '').includes('application/json')) return null;
   const body = (await res.json()) as ServerData & { error?: string };
-  if (res.status === 401) throw new Error('Signed out. Reload the page to sign in again.');
+  if (res.status === 401) {
+    // The session no longer counts (login removed or changed, or the shared admin login switched
+    // off). /logout clears the cookie and shows the sign-in page; unsaved changes stay queued here.
+    window.location.assign('/logout');
+    throw new Error('Signed out. Sign in again.');
+  }
   return body;
 }
 

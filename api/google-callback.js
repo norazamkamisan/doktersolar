@@ -4,8 +4,8 @@
 import { driveConfig, readFile, writeFile } from '../server/drive-store.mjs';
 import { parseData } from '../server/data-merge.mjs';
 import { exchangeCode, oauthConfig } from '../server/google-photos.mjs';
-import { sessionOf } from '../server/auth.mjs';
-import { hmac, safeEqual } from '../server/session.mjs';
+import { sessionOf, stillValid } from '../server/auth.mjs';
+import { hmac, safeEqual, sessionSecret } from '../server/session.mjs';
 
 const STATE_MAX_AGE_MS = 10 * 60 * 1000;
 
@@ -23,11 +23,12 @@ export async function GET(request) {
   const me = await sessionOf(request);
   if (!me || me.role !== 'admin') return back('Sign in as the admin, then connect again.');
   if (url.searchParams.get('error')) return back(`Google said: ${url.searchParams.get('error')}. Nothing was changed.`);
-  if (!(await checkState(url.searchParams.get('state'), process.env.SITE_PASSWORD ?? 'dev'))) return back('That connection link expired. Please try again.');
+  if (!(await checkState(url.searchParams.get('state'), sessionSecret() || 'dev'))) return back('That connection link expired. Please try again.');
   const oauth = oauthConfig();
   const drive = driveConfig();
   if (!oauth || !drive) return back('Google Drive is not fully set up in Vercel.');
   try {
+    if (!stillValid(me, parseData(await readFile(drive)))) return back('Sign in as the admin, then connect again.');
     const { refreshToken, email } = await exchangeCode(oauth, request, url.searchParams.get('code'));
     const data = parseData(await readFile(drive));
     data.google = { refreshToken, email, connectedAt: new Date().toISOString() };

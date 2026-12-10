@@ -1,11 +1,12 @@
 // Vercel Routing Middleware: password-protects the app.
 //
 // Runs on Vercel's edge before every request, so protected pages and APIs are
-// never served without a valid session. Set SITE_PASSWORD in Vercel → Project →
-// Settings → Environment Variables. Changing it signs everyone out.
+// never served without a valid session. Set SESSION_SECRET (random, 32+ bytes; signs sessions) and
+// SITE_PASSWORD (the shared admin login, until named admins exist) in Vercel → Project → Settings →
+// Environment Variables. Changing SESSION_SECRET signs everyone out.
 //
-// Signing in happens in api/login.js: the admin with SITE_PASSWORD, salespeople with their own
-// login ID and password. Sessions are checked here (server/session.mjs); what each user may see
+// Signing in happens in api/login.js: admins and salespeople with their own login ID and password
+// (and the shared site password while no named admin exists). Sessions are checked here (server/session.mjs); what each user may see
 // is enforced by the API functions (server/access.mjs).
 //
 // Public without a password:
@@ -18,7 +19,7 @@
 // Not run by `npm run dev` / `vite preview`; local development stays open.
 
 import { next } from '@vercel/functions';
-import { clearCookie, createSession, readCookie, safeNext, verifySession } from './server/session.mjs';
+import { clearCookie, createSession, readCookie, safeNext, sessionSecret, verifySession } from './server/session.mjs';
 
 // re-exported for the tests
 export { createSession, safeNext, verifySession };
@@ -48,12 +49,12 @@ export default async function middleware(request) {
   if (path === '/privacy' || path === '/privacy/') return privacyPage();
   if (isPublicPath(path)) return next();
 
-  const password = process.env.SITE_PASSWORD;
-  if (!password) return notConfigured(path); // fail closed
+  const secret = sessionSecret();
+  if (!secret) return notConfigured(path); // fail closed
 
   if (path === '/logout') return logout();
 
-  const authed = !!(await verifySession(readCookie(request), password));
+  const authed = !!(await verifySession(readCookie(request), secret));
 
   if (path === '/login') {
     if (authed) return redirect(safeNext(url.searchParams.get('next')));
@@ -89,7 +90,7 @@ function text(status, body) {
 
 function notConfigured(path) {
   if (path.startsWith('/api/')) {
-    return new Response(JSON.stringify({ error: 'Login is not configured (SITE_PASSWORD is missing).' }), {
+    return new Response(JSON.stringify({ error: 'Login is not configured (SESSION_SECRET is missing).' }), {
       status: 503,
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
     });
@@ -100,7 +101,7 @@ function notConfigured(path) {
       'Not available',
       `<h1>Login isn’t set up yet</h1>
        <p class="muted">This site is password-protected, but no password has been configured.
-       The owner needs to set <code>SITE_PASSWORD</code> in the hosting settings.</p>`,
+       The owner needs to set <code>SESSION_SECRET</code> in the hosting settings.</p>`,
     ),
   );
 }
@@ -162,13 +163,17 @@ function loginPage({ next: dest, error }) {
   const message =
     error === 'unavailable'
       ? 'Sign-in is unavailable right now (the data store couldn’t be reached). Please try again shortly.'
-      : 'That login ID or password isn’t right. Please try again.';
+      : error === 'locked'
+        ? 'Too many failed attempts. Please wait 15 minutes and try again.'
+        : error === 'shared-off'
+          ? 'The shared admin login is switched off. Sign in with your own login ID and password.'
+          : 'That login ID or password isn’t right. Please try again.';
   return html(
     error ? 401 : 200,
     page(
       'Sign in',
       `<h1>Sign in</h1>
-       <p class="muted">Salespeople: use the login ID and password from your admin. Admin: leave Login ID empty (or type admin) and use the site password.</p>
+       <p class="muted">Use your own login ID and password. (Until named admin logins are set up, the admin leaves Login ID empty and uses the site password.)</p>
        ${error ? `<p class="error" role="alert">${message}</p>` : ''}
        <form method="post" action="/api/login">
          <input type="hidden" name="next" value="${escapeHtml(dest)}">
