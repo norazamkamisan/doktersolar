@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/share.test.mjs tests/admins.test.mjs tests/middleware.test.mjs tests/data-merge.test.mjs tests/tnb-tariff.test.mjs tests/battery.test.mjs tests/logins.test.mjs tests/photos.test.mjs tests/quote-feed.test.mjs tests/zero-capex.test.mjs tests/lead-inbox.test.mjs",
+    "test": "node --test tests/share.test.mjs tests/admins.test.mjs tests/backup.test.mjs tests/middleware.test.mjs tests/data-merge.test.mjs tests/tnb-tariff.test.mjs tests/battery.test.mjs tests/logins.test.mjs tests/photos.test.mjs tests/quote-feed.test.mjs tests/zero-capex.test.mjs tests/lead-inbox.test.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "preview": "vite preview"
   },

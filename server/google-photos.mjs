@@ -11,11 +11,11 @@
 
 const AUTH = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN = 'https://oauth2.googleapis.com/token';
-const API = 'https://www.googleapis.com/drive/v3';
-const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
+export const API = 'https://www.googleapis.com/drive/v3';
+export const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 export const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const ROOT_NAME = 'DokterSolar photos';
-const FOLDER = 'application/vnd.google-apps.folder';
+export const FOLDER = 'application/vnd.google-apps.folder';
 
 export function oauthConfig() {
   const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID?.trim();
@@ -68,26 +68,27 @@ async function accessToken(cfg, google) {
   return cached.token;
 }
 
-async function api(cfg, google, url, init = {}) {
+/** A Drive API call as the connected owner (also used by server/backup.mjs). */
+export async function api(cfg, google, url, init = {}) {
   const token = await accessToken(cfg, google);
   const res = await fetch(url, { ...init, headers: { Authorization: `Bearer ${token}`, ...(init.headers ?? {}) } });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     const reason = body.error?.message || res.statusText;
-    if (res.status === 401 || /invalid_grant/.test(reason)) throw new Error('The Google Drive connection for photos has expired. Connect it again in Settings.');
-    throw new Error(`Google Drive photos: ${reason} (${res.status})`);
+    if (res.status === 401 || /invalid_grant/.test(reason)) throw new Error('The Google Drive connection (photos and backups) has expired. Connect it again in Settings.');
+    throw new Error(`Google Drive: ${reason} (${res.status})`);
   }
   return res;
 }
 
 const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
-async function findOne(cfg, google, q) {
+export async function findOne(cfg, google, q) {
   const res = await api(cfg, google, `${API}/files?${new URLSearchParams({ q, fields: 'files(id,name)', pageSize: '1', spaces: 'drive' })}`);
   return (await res.json()).files?.[0] ?? null;
 }
 
-async function createFolder(cfg, google, name, parent, appProperties) {
+export async function createFolder(cfg, google, name, parent, appProperties) {
   const res = await api(cfg, google, `${API}/files?fields=id`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

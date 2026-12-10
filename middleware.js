@@ -14,6 +14,7 @@
 //   /assets/*, /favicon.svg, /_vercel/*   static files and Vercel analytics
 //   /manifest.webmanifest, /icons/*        app install details and icons (phones fetch them without the cookie)
 //   /api/login                             the sign-in form posts here (api/login.js)
+//   /api/backup                            the daily backup (api/backup.js checks Vercel Cron's CRON_SECRET itself)
 //   /privacy                               privacy policy (served here, linked from Google's consent screen)
 //
 // Not run by `npm run dev` / `vite preview`; local development stays open.
@@ -37,6 +38,7 @@ export function isPublicPath(path) {
     path.startsWith('/icons/') ||
     path === '/robots.txt' ||
     path === '/api/login' ||
+    path === '/api/backup' ||
     /^\/proposals\/[^/]+\/?$/.test(path) // a single shared proposal, not the /proposals list
   );
 }
