@@ -95,6 +95,8 @@ export interface Project {
   notes: string;
   createdAt: string;
   updatedAt: string;
+  /** login ID of whoever last saved it to the shared copy ("admin" = the shared admin login); set by the server */
+  updatedBy?: string;
   design: DesignSettings;
   energy: EnergySettings;
   /** cached results so lists/dashboards don't need to recompute geometry */

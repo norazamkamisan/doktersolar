@@ -11,7 +11,7 @@ export function useCurrentName(): string {
   const me = useMe();
   const s = useSettings();
   if (me.role === 'sales') return (s.salespeople ?? []).find((p) => p.id === me.salespersonId)?.name || 'Salesperson';
-  return s.userName;
+  return me.name || s.userName;
 }
 
 /** The salesperson last picked on this device, to preselect for the next new project. */
@@ -67,7 +67,10 @@ interface LoginInfo {
   id: string;
   loginId: string;
   hasPassword: boolean;
+  role?: 'admin' | 'sales';
 }
+
+const MIN_PASSWORD = 10;
 
 /** Salesperson logins from /api/users (admin only; needs Google Drive storage). */
 function useLogins(enabled: boolean) {
@@ -160,11 +163,11 @@ function LoginEditor({ person, login, onSave, onRemove }: { person: Salesperson;
             type="password"
             autoComplete="new-password"
             value={password}
-            placeholder="at least 6 characters"
+            placeholder={`at least ${MIN_PASSWORD} characters`}
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
-        <button type="button" className="btn-primary" onClick={save} disabled={busy || !loginId.trim() || (!login && password.length < 6)}>
+        <button type="button" className="btn-primary" onClick={save} disabled={busy || !loginId.trim() || (!login && password.length < MIN_PASSWORD)}>
           {login ? 'Save login' : 'Create login'}
         </button>
         {login && (
@@ -223,7 +226,7 @@ export default function SalesTeamSettings({ s }: { s: Settings }) {
       )}
       {error && <p className="text-xs text-red-600">{error}</p>}
       {team.map((p, i) => {
-        const login = logins?.find((l) => l.id === p.id);
+        const login = logins?.find((l) => l.id === p.id && l.role !== 'admin');
         return (
           <div key={p.id} className="grid items-end gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
             <div>

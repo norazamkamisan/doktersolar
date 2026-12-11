@@ -12,6 +12,8 @@ import { DELETE as usersDelete, GET as usersGet, POST as usersPost } from '../ap
 
 const SECRET = 'site-password-for-tests';
 const SITE = 'https://doktersolar.example';
+const PW1 = 'Kelapa-Sawit-91';
+const PW2 = 'Durian-Musang-27';
 const p = (id, salespersonId, extra = {}) => ({ id, salespersonId, updatedAt: '2026-11-01T00:00:00.000Z', ...extra });
 
 /* ------------------------------------------------------------------ */
@@ -118,15 +120,15 @@ test('admin creates a login; the salesperson signs in and sees only their projec
   const admin = await cookieFor({ role: 'admin' });
 
   // admin sets up a login for salesperson sp1
-  let res = await usersPost(req('/api/users', admin, { method: 'POST', body: JSON.stringify({ id: 'sp1', loginId: 'ija', password: 'secret1' }) }));
+  let res = await usersPost(req('/api/users', admin, { method: 'POST', body: JSON.stringify({ id: 'sp1', loginId: 'ija', password: PW1 }) }));
   assert.equal(res.status, 200);
-  assert.deepEqual((await res.json()).users, [{ id: 'sp1', loginId: 'ija', hasPassword: true }]);
-  assert.doesNotMatch(driveText, /secret1/); // only a hash is stored
+  assert.deepEqual((await res.json()).users, [{ id: 'sp1', loginId: 'ija', hasPassword: true, role: 'sales', name: '' }]);
+  assert.doesNotMatch(driveText, /Kelapa-Sawit-91/); // only a hash is stored
 
   // wrong password, then right one
   res = await login('ija', 'nope');
   assert.equal(res.headers.get('location'), '/login?error=1&next=%2Fhome');
-  res = await login('IJA', 'secret1');
+  res = await login('IJA', PW1);
   assert.equal(res.status, 303);
   const sales = sessionFrom(res);
   assert.ok(sales);
@@ -157,27 +159,29 @@ test('admin creates a login; the salesperson signs in and sees only their projec
 test('changing a password or removing a login signs the salesperson out', async () => {
   driveText = JSON.stringify(emptyData());
   const admin = await cookieFor({ role: 'admin' });
-  await usersPost(req('/api/users', admin, { method: 'POST', body: JSON.stringify({ id: 'sp1', loginId: 'ija', password: 'secret1' }) }));
-  const sales = sessionFrom(await login('ija', 'secret1'));
+  await usersPost(req('/api/users', admin, { method: 'POST', body: JSON.stringify({ id: 'sp1', loginId: 'ija', password: PW1 }) }));
+  const sales = sessionFrom(await login('ija', PW1));
   assert.equal((await dataGet(req('/api/data', sales))).status, 200);
 
-  await usersPost(req('/api/users', admin, { method: 'POST', body: JSON.stringify({ id: 'sp1', loginId: 'ija', password: 'secret2' }) }));
+  await usersPost(req('/api/users', admin, { method: 'POST', body: JSON.stringify({ id: 'sp1', loginId: 'ija', password: PW2 }) }));
   assert.equal((await dataGet(req('/api/data', sales))).status, 401);
-  assert.equal(sessionFrom(await login('ija', 'secret1')), undefined); // old password no longer works
+  assert.equal(sessionFrom(await login('ija', PW1)), undefined); // old password no longer works
 
-  const again = sessionFrom(await login('ija', 'secret2'));
+  const again = sessionFrom(await login('ija', PW2));
   await usersDelete(req('/api/users?id=sp1', admin, { method: 'DELETE' }));
   assert.equal((await dataGet(req('/api/data', again))).status, 401);
 });
 
-test('login IDs must be unique and valid; passwords at least 6 characters', async () => {
+test('login IDs must be unique and valid; passwords at least 10 characters and not common', async () => {
   driveText = JSON.stringify(emptyData());
   const admin = await cookieFor({ role: 'admin' });
   const post = (b) => usersPost(req('/api/users', admin, { method: 'POST', body: JSON.stringify(b) }));
-  assert.equal((await post({ id: 'sp1', loginId: 'ija', password: 'secret1' })).status, 200);
-  assert.equal((await post({ id: 'sp2', loginId: 'IJA', password: 'secret2' })).status, 409);
-  assert.equal((await post({ id: 'sp2', loginId: 'admin', password: 'secret2' })).status, 400);
+  assert.equal((await post({ id: 'sp1', loginId: 'ija', password: PW1 })).status, 200);
+  assert.equal((await post({ id: 'sp2', loginId: 'IJA', password: PW2 })).status, 409);
+  assert.equal((await post({ id: 'sp2', loginId: 'admin', password: PW2 })).status, 400);
   assert.equal((await post({ id: 'sp2', loginId: 'amin', password: '123' })).status, 400);
+  assert.equal((await post({ id: 'sp2', loginId: 'amin', password: 'Password2026!' })).status, 400); // common word + digits
+  assert.equal((await post({ id: 'sp2', loginId: 'amin', password: 'aminsolar-panel' })).status, 400); // contains the login ID
   assert.equal((await post({ id: 'sp2', loginId: 'amin' })).status, 400); // new login needs a password
 });
 

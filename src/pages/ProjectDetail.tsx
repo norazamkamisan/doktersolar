@@ -2,7 +2,7 @@ import { Link, NavLink, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Trash2 } from 'lucide-react';
 import { STATUSES, type ProjectStatus } from '../types';
 import { deleteProject, updateProject, useProject } from '../lib/store';
-import { kw } from '../lib/format';
+import { kw, relative } from '../lib/format';
 import { Empty } from '../components/ui';
 import InfoTab from './project/InfoTab';
 import DesignTab from './project/DesignTab';
@@ -56,6 +56,11 @@ export default function ProjectDetail() {
             {project.address}
             {project.systemKw > 0 && <> · <span className="font-medium text-slate-700">{kw(project.systemKw)}</span></>}
           </p>
+          {project.updatedBy && (
+            <p className="mt-0.5 text-xs text-slate-400">
+              Last saved by {project.updatedBy} · {relative(project.updatedAt)}
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <select

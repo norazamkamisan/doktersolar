@@ -10,6 +10,7 @@ import ProposalSettings from '../components/ProposalSettings';
 import PhotosDriveSettings from '../components/PhotosDriveSettings';
 import CostingSettings from '../components/CostingSettings';
 import SalesTeamSettings from '../components/Salespeople';
+import AdminLogins from '../components/AdminLogins';
 
 /** Read an image file, downscale it to fit 400×160 and return a base64 data URL. */
 function fileToLogo(file: File): Promise<string> {
@@ -107,6 +108,7 @@ function AdminSettings() {
             <Field label="Your email" type="email" value={s.userEmail} onChange={(e) => updateSettings({ userEmail: e.target.value })} />
           </div>
           <SalesTeamSettings s={s} />
+          <AdminLogins />
         </section>
 
         <section className="card p-5 sm:p-6">
