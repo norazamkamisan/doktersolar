@@ -4,6 +4,7 @@
 //   { format: 'doktersolar.v1', savedAt, settings, projects: Project[], deleted: { [id]: deletedAtIso },
 //     users: salesperson logins (see server/access.mjs; never sent to the app),
 //     google: the photo-upload connection { refreshToken, email, connectedAt } (server/google-photos.mjs; never sent),
+//     quotes: quotations customers sign (server/client-quotes.mjs; served by api/quotes.js, not with the projects),
 //     deletedBy: { [id]: { by, at } } who deleted each project (never sent) }
 //
 // Every saved project carries `updatedBy`: the login ID of whoever saved it ("admin" for the shared
@@ -36,6 +37,7 @@ export function parseData(text) {
     projects: Array.isArray(raw.projects) ? raw.projects : [],
     deleted: raw.deleted && typeof raw.deleted === 'object' ? raw.deleted : {},
     users: Array.isArray(raw.users) ? raw.users : [],
+    ...(Array.isArray(raw.quotes) ? { quotes: raw.quotes } : {}),
     ...(raw.google && typeof raw.google === 'object' ? { google: raw.google } : {}),
     ...(raw.deletedBy && typeof raw.deletedBy === 'object' ? { deletedBy: raw.deletedBy } : {}),
   };
@@ -81,6 +83,7 @@ export function applyChanges(data, { upsert = [], remove = [], settings } = {}, 
     projects: [...byId.values()].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))),
     deleted: trimmed,
     users: data.users ?? [],
+    ...(data.quotes ? { quotes: data.quotes } : {}),
     ...(data.google ? { google: data.google } : {}),
     ...(Object.keys(deletedBy).length ? { deletedBy: Object.fromEntries(Object.entries(deletedBy).filter(([id]) => id in trimmed)) } : {}),
   };

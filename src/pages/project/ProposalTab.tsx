@@ -5,6 +5,7 @@ import { updateProject, useSettings } from '../../lib/store';
 import { date } from '../../lib/format';
 import ProposalDocument from '../../components/ProposalDocument';
 import ProposalActions from '../../components/ProposalActions';
+import SolarSignCard from '../../components/SolarSignCard';
 import QuoteEditor from '../../components/QuoteEditor';
 import { isZeroCapexProject } from '../../lib/zeroCapexProject';
 
@@ -43,7 +44,10 @@ export default function ProposalTab({ project: p }: { project: Project }) {
           Zero Capex deck. The savings are worked out with the Zero Capex financial model. Bills under RM10,000 get the standard proposal.
         </p>
       ) : (
-        <QuoteEditor project={p} settings={settings} />
+        <>
+          <QuoteEditor project={p} settings={settings} />
+          <SolarSignCard project={p} settings={settings} />
+        </>
       )}
       <ProposalDocument project={p} settings={settings} />
     </div>
