@@ -24,7 +24,7 @@ export function totalPrice(p) {
   return solar + batteryPrice(p);
 }
 
-function systemText(p, s) {
+export function systemText(p, s) {
   const panels = [
     p.panelCount ? `${p.panelCount} x` : '',
     s?.panelBrand || '',

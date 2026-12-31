@@ -11,6 +11,7 @@
 //
 // Public without a password:
 //   /proposals/<id>   shared customer proposal links
+//   /sign, /api/sign  a customer's quotation to sign (the secret token is in the link)
 //   /assets/*, /favicon.svg, /_vercel/*   static files and Vercel analytics
 //   /manifest.webmanifest, /icons/*        app install details and icons (phones fetch them without the cookie)
 //   /api/login                             the sign-in form posts here (api/login.js)
@@ -39,6 +40,8 @@ export function isPublicPath(path) {
     path === '/robots.txt' ||
     path === '/api/login' ||
     path === '/api/backup' ||
+    path === '/sign' ||
+    path === '/api/sign' ||
     /^\/proposals\/[^/]+\/?$/.test(path) // a single shared proposal, not the /proposals list
   );
 }

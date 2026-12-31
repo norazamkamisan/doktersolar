@@ -10,7 +10,7 @@
  */
 export function visibleData(data, me) {
   // eslint-disable-next-line no-unused-vars
-  const { users, google, ...rest } = data;
+  const { users, google, quotes, ...rest } = data;
   const photos = { connected: !!google?.refreshToken, email: me.role === 'admin' ? google?.email ?? '' : '' };
   if (me.role === 'admin') return { ...rest, photos };
   return { ...rest, photos, projects: rest.projects.filter((p) => p && p.salespersonId === me.userId) };
