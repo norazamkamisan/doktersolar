@@ -198,12 +198,16 @@ function schedulePush(delay = PUSH_DELAY_MS) {
 /* Server                                                              */
 /* ------------------------------------------------------------------ */
 
+/** Pages a customer opens from a link, with no login: they must never be sent to the sign-in page. */
+export const isCustomerPage = (path: string) => path === '/sign' || /^\/proposals\/[^/]+\/?$/.test(path);
+
 async function fetchData(): Promise<ServerData | null> {
   const res = await fetch('/api/data', { headers: { Accept: 'application/json' }, cache: 'no-store' });
   // local dev serves the app's index.html for unknown paths: treat as "no server storage"
   if (!(res.headers.get('content-type') ?? '').includes('application/json')) return null;
   const body = (await res.json()) as ServerData & { error?: string };
   if (res.status === 401) {
+    if (isCustomerPage(window.location.pathname)) return null;
     // The session no longer counts (login removed or changed, or the shared admin login switched
     // off). /logout clears the cookie and shows the sign-in page; unsaved changes stay queued here.
     window.location.assign('/logout');
@@ -383,6 +387,7 @@ export function syncNow() {
 }
 
 export function startSync(h: Host) {
+  if (window.location.pathname === '/sign') return; // a customer signing: nothing of ours to load
   host = h;
   void pull(true);
   window.addEventListener('online', () => syncNow());
