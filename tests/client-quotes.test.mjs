@@ -6,9 +6,9 @@ import middleware, { createSession } from '../middleware.js';
 import { priceOm } from '../server/client-quotes.mjs';
 import { saveQuoteChange } from '../server/quote-store.mjs';
 import { GET as list, POST as staff } from '../api/quotes.js';
-import { POST as sign } from '../api/sign.js';
 import { GET as dataGet, POST as dataPost } from '../api/data.js';
 
+const sign = staff; // /api/sign is rewritten to the same function
 const SECRET = 'site-password-for-tests';
 const SITE = 'https://doktersolar.example';
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
@@ -58,6 +58,14 @@ test('prices match the poster', () => {
 test('staff side needs a login; the customer page does not', async () => {
   assert.equal((await call(list, null)).status, 401);
   assert.equal((await call(staff, om)).status, 401);
+  assert.equal((await call(staff, { op: 'cancel', id: 'x' })).status, 401);
+  // the public path reaches this function without the middleware: no secret must not mean admin
+  process.env.VERCEL = '1';
+  delete process.env.SITE_PASSWORD;
+  assert.equal((await call(list, null)).status, 503);
+  assert.equal((await call(staff, om)).status, 503);
+  delete process.env.VERCEL;
+  process.env.SITE_PASSWORD = SECRET;
   const pass = async (p) => (await middleware(new Request(SITE + p))).headers.get('x-middleware-next') === '1';
   assert.ok((await pass('/sign')) && (await pass('/api/sign')));
   assert.ok(!(await pass('/api/quotes')) && !(await pass('/quotations')) && !(await pass('/sign/x')));
